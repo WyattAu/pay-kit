@@ -1,10 +1,10 @@
 # pay-kit
 
-> . Part of the WyattAu estate: https://wyattsnotes.wyattau.com
+> Payment webhooks to settled ledger entries — Stripe and GoCardless signature verification via webhookkit, settlements posted through double-entry. Part of the WyattAu estate: https://wyattsnotes.wyattau.com
 
 ## Crates
 
-- [pay-kit](https://docs.rs/pay-kit): v?, 
+- [pay-kit](https://docs.rs/pay-kit): v0.1.4, Payment webhooks to settled ledger entries — Stripe and GoCardless signature verification via webhookkit, settlements posted through double-entry
 
 ## Docs
 
