@@ -9,9 +9,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   quality:
-    uses: WyattAu/engineering-standards/.github/workflows/rust-kit.yml@main
+    uses: WyattAu/engineering-standards/.github/workflows/rust-kit.yml@kit-v1
     with:
       tier: c            # onboarding tier — informational coverage; promote to b once measured
       all-features: true
