@@ -1,2 +1,6 @@
 
 # cargo-vet imports lock
+
+[[unpublished.pay-kit]]
+version = "0.1.5"
+audited_as = "0.1.4"

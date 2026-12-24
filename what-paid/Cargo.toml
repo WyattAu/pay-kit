@@ -1,0 +1,31 @@
+[package]
+name = "what-paid"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Weekly what-paid revenue report: settled ledger revenue grouped by the product dimension, feeding need-radar intel digests"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/WyattAu/pay-kit"
+keywords = ["accounting", "revenue", "ledger", "reporting"]
+categories = ["finance"]
+
+[dependencies]
+pay-kit = { version = "=0.1.5", path = ".." }
+ledger-pg = "=0.2.3"
+double-entry = "=0.1.2"
+estate-data-kit = "=0.1.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+sqlx = { version = "0.8", default-features = false, features = [
+    "runtime-tokio",
+    "tls-rustls",
+    "postgres",
+] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"

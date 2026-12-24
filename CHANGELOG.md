@@ -5,6 +5,31 @@ Changelog](https://keepachangelog.com/); versions follow [semver](https://semver
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-24
+
+### Added
+
+- **The product dimension** (`double-entry` 0.1.2's `Line.product`):
+  `Settlement.product` is an optional `ProductTag`; `post_settlement` tags
+  both legs when set, so revenue is attributable from either side. The entry
+  memo now records `settled <reference>` (previously the marker lived only
+  on the bank leg's line memo; both remain, and `what-paid` reads both
+  shapes).
+- `SETTLEMENT_MEMO_PREFIX`: the settlement marker as a named constant, the
+  seam the revenue reporter keys on.
+- **`what-paid`**: the R3 weekly revenue reporter (new workspace member,
+  `cargo run -p what-paid`). Groups settled revenue by the product dimension
+  via `ledger-pg` 0.2.3's windowed query, writes the estate.data v1 state
+  file (`paykit.whatpaid.v1`), the markdown weekly report, and one
+  need-radar intel digest per revenue-bearing product into `intel/`.
+  Fixed-point money math only.
+
+### Changed
+
+- Tracks `invoice-kit 2.0.1` (double-entry 0.1.2 pin) and `double-entry
+  0.1.2`. No behavioural change to verification or posting beyond the new
+  entry memo noted above.
+
 ## [0.1.3] - 2026-10-29
 
 ### Changed

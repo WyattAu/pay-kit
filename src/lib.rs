@@ -29,9 +29,15 @@
 //! payment id legitimately appears in `charge.succeeded` *and* its redelivery.
 
 use double_entry::Amount;
+use double_entry::ProductTag;
 use double_entry::money::Currency;
 use double_entry::{JournalEntry, Ledger, Line};
 use serde::Deserialize;
+
+/// The memo every settlement entry carries, before the provider's reference
+/// (`settled pi_3`). The seam `what-paid` keys on: an entry whose memo starts
+/// with this prefix is a settlement, and its debit leg is revenue.
+pub const SETTLEMENT_MEMO_PREFIX: &str = "settled ";
 
 /// Why a webhook cannot become a settled entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -249,6 +255,12 @@ pub struct Settlement {
     pub currency: Currency,
     /// The provider's own reference, for the ledger memo and the audit.
     pub external_ref: String,
+    /// The product dimension this revenue belongs to (`x402.digest.weekly`).
+    /// Applied to **both legs** of the entry when `Some`, so revenue reports
+    /// (`what-paid`) can attribute the cash movement; `None` lands in the
+    /// `untagged` bucket. Attribution only — it never affects whether the
+    /// entry posts or balances.
+    pub product: Option<ProductTag>,
 }
 
 /// Where a settlement lands in the caller's chart.
@@ -267,7 +279,12 @@ pub struct SettlementAccounts {
 /// Post a settlement: bank debited, debtor credited.
 ///
 /// The pair is generated here — a settlement that posts one side and errors
-/// on the other is a ledger that lies about its own history.
+/// on the other is a ledger that lies about its own history. The entry memo
+/// carries [`SETTLEMENT_MEMO_PREFIX`] + the provider reference (so a
+/// reporter can find settlements by entry memo), the bank leg repeats it at
+/// line level (where pre-0.1.5 postings keep it). When
+/// [`Settlement::product`] is set, both legs carry the tag, so the revenue is
+/// attributable whichever side a report reads.
 pub fn post_settlement(
     ledger: &mut Ledger,
     version: u64,
@@ -276,19 +293,21 @@ pub fn post_settlement(
     settlement: &Settlement,
 ) -> Result<u64, double_entry::PostError> {
     let amount = Amount::minor(settlement.amount_minor as i64, settlement.currency);
-    ledger.post(
-        &JournalEntry::draft(
-            entry_id,
-            &accounts.date,
-            &accounts.period,
-            vec![
-                Line::debit(&accounts.bank, amount)
-                    .with_memo(format!("settled {}", settlement.external_ref)),
-                Line::credit(&accounts.debtor, amount),
-            ],
-        ),
-        version,
-    )
+    let memo = format!("{SETTLEMENT_MEMO_PREFIX}{}", settlement.external_ref);
+    let mut bank = Line::debit(&accounts.bank, amount).with_memo(memo.clone());
+    let mut debtor = Line::credit(&accounts.debtor, amount);
+    if let Some(product) = &settlement.product {
+        bank = bank.with_product(product.clone());
+        debtor = debtor.with_product(product.clone());
+    }
+    let mut entry = JournalEntry::draft(
+        entry_id,
+        &accounts.date,
+        &accounts.period,
+        vec![bank, debtor],
+    );
+    entry.memo = Some(memo);
+    ledger.post(&entry, version)
 }
 
 /// The allocation a settlement applies, via `invoice-kit`'s allocator.
@@ -471,6 +490,7 @@ mod tests {
             amount_minor: 14_400,
             currency: currencies::GBP,
             external_ref: "pi_3".into(),
+            product: None,
         };
         let version = post_settlement(
             &mut ledger,
@@ -501,5 +521,58 @@ mod tests {
             allocate("PAY-1", &settlement, &[("INV-071".into(), 14_400)]).expect("allocates");
         assert_eq!(payment.allocations.len(), 1);
         let _ = version;
+    }
+
+    #[test]
+    fn a_tagged_settlement_marks_both_legs_and_keeps_the_memo_marker() {
+        let mut ledger = Ledger::new();
+        for (id, name, kind) in [
+            ("1000", "Current account", double_entry::AccountType::Asset),
+            ("1100", "Trade debtors", double_entry::AccountType::Asset),
+            ("3100", "Owner's equity", double_entry::AccountType::Equity),
+            (
+                "4000",
+                "Consulting revenue",
+                double_entry::AccountType::Revenue,
+            ),
+        ] {
+            ledger.add_account(double_entry::Account::new(id, name, kind));
+        }
+        let product = ProductTag::new("x402.digest.weekly").expect("valid slug");
+        let settlement = Settlement {
+            invoice_id: "INV-080".into(),
+            amount_minor: 5_000,
+            currency: currencies::GBP,
+            external_ref: "pi_9".into(),
+            product: Some(product),
+        };
+        post_settlement(
+            &mut ledger,
+            0,
+            "JE-PAY-9",
+            &SettlementAccounts {
+                bank: "1000".into(),
+                debtor: "1100".into(),
+                date: "2026-12-22".into(),
+                period: "2026-12".into(),
+            },
+            &settlement,
+        )
+        .expect("posts");
+
+        // The entry is findable by the memo marker alone — that is the seam
+        // what-paid reports through.
+        let posted = ledger
+            .posted_entries()
+            .into_iter()
+            .find(|e| e.memo.as_deref() == Some("settled pi_9"))
+            .expect("the settlement carries SETTLEMENT_MEMO_PREFIX");
+        for line in &posted.lines {
+            assert_eq!(
+                line.product.as_ref().map(double_entry::ProductTag::as_str),
+                Some("x402.digest.weekly"),
+                "both legs tagged: revenue attributable from either side"
+            );
+        }
     }
 }
