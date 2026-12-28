@@ -1,0 +1,9 @@
+# pay-kit
+
+> <!-- gen-agents-md v1 managed: begin (regenerate with scripts/gen-agents-md.py) --> Generated 2026-12-09 from engineering-standards/estate.yml.
+
+- [estate.yml](../engineering-standards/estate.yml)
+- [workflows](.github/workflows/)
+- [Cargo.toml](Cargo.toml)
+- [deny.toml](deny.toml)
+- [supply-chain](supply-chain/)
