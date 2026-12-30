@@ -59,6 +59,13 @@ struct Config {
     intel_dir: PathBuf,
 }
 
+/// Seconds per day, sourced from `units-kit`'s `units::time::SECS_PER_DAY`
+/// (a `u64` const). The civil-day math in this binary is `i64` (day offsets
+/// may be negative), so the constant is widened once here instead of at
+/// every use site.
+#[allow(clippy::cast_possible_wrap)] // u64 -> i64: the value is 86_400, always representable
+const SECS_PER_DAY: i64 = units::time::SECS_PER_DAY as i64;
+
 fn parse_args(args: &[String]) -> Result<Config, CliError> {
     let mut cfg = Config {
         window: DateWindow {
@@ -95,7 +102,7 @@ fn parse_args(args: &[String]) -> Result<Config, CliError> {
         .duration_since(UNIX_EPOCH)
         .map_err(|e| CliError::Usage(format!("system clock before the epoch: {e}")))?
         .as_secs() as i64;
-    let today_days = secs.div_euclid(86_400);
+    let today_days = secs.div_euclid(SECS_PER_DAY);
     if cfg.window.since.is_empty() && cfg.window.until.is_empty() {
         let week = utc_week_window(today_days);
         cfg.window.since = week.since;
@@ -127,9 +134,9 @@ fn parse_args(args: &[String]) -> Result<Config, CliError> {
 
 /// RFC3339 UTC stamp for the state envelope, from the same one clock read.
 fn now_rfc3339(secs: i64) -> String {
-    let days = secs.div_euclid(86_400);
+    let days = secs.div_euclid(SECS_PER_DAY);
     let (y, m, d) = what_paid::civil_from_days(days);
-    let rem = secs.rem_euclid(86_400);
+    let rem = secs.rem_euclid(SECS_PER_DAY);
     format!(
         "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
         rem / 3600,
