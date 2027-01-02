@@ -32,3 +32,8 @@ panic = "deny"
 # what-paid` is the weekly report over the settled ledger.
 [workspace]
 members = ["what-paid"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
